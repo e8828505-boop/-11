@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Нарядная — коттеджный посёлок</title>
+<style>
+  :root{
+    --ink:#F2EFE8;
+    --ink-2:rgba(242,239,232,.62);
+    --ink-3:rgba(242,239,232,.38);
+    --line:rgba(242,239,232,.14);
+    --panel:rgba(20,22,28,.82);
+    --panel-solid:#16181E;
+    --free:#F0A863;
+    --res:#8FA6C4;
+    --sold:#6E6E78;
+    --r:18px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#12141A}
+  body{
+    font-family:'Inter','SF Pro Display',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+  }
+  #stage{position:fixed;inset:0;display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+
+  /* ---------- верхняя панель ---------- */
+  .top{
+    position:fixed;top:0;left:0;right:0;z-index:20;
+    display:flex;align-items:flex-start;justify-content:space-between;
+    gap:16px;padding:26px 30px;
+    pointer-events:none;
+  }
+  .brand{display:flex;flex-direction:column;gap:7px}
+  .brand h1{
+    margin:0;font-size:23px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;
+    line-height:1;color:var(--ink);
+  }
+  .brand .sub{
+    display:flex;align-items:center;gap:9px;
+    font-size:11.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-2);
+  }
+  .brand .sub i{display:block;width:5px;height:5px;border-radius:50%;background:var(--free);
+    box-shadow:0 0 10px 1px rgba(240,168,99,.85);font-style:normal}
+
+  .counter{
+    display:flex;align-items:center;gap:0;
+    background:var(--panel);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+    border:1px solid var(--line);border-radius:14px;padding:11px 6px;
+    pointer-events:auto;
+  }
+  .counter .cell{padding:0 15px;display:flex;flex-direction:column;gap:3px;border-left:1px solid var(--line)}
+  .counter .cell:first-child{border-left:none}
+  .counter .cell b{font-size:16px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+  .counter .cell span{font-size:9.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--ink-3)}
+  .counter .cell.free b{color:var(--free)}
+
+  /* ---------- легенда ---------- */
+  .legend{
+    position:fixed;left:30px;bottom:26px;z-index:20;
+    display:flex;gap:18px;align-items:center;flex-wrap:wrap;
+    font-size:11px;letter-spacing:.05em;color:var(--ink-2);
+    pointer-events:none;
+  }
+  .legend .it{display:flex;align-items:center;gap:7px}
+  .legend .dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto}
+  .legend .dot.free{background:var(--free);box-shadow:0 0 9px rgba(240,168,99,.7)}
+  .legend .dot.res{background:var(--res);box-shadow:0 0 9px rgba(143,166,196,.55)}
+  .legend .dot.sold{background:var(--sold);opacity:.65}
+
+  /* ---------- кнопка сброса ---------- */
+  .reset{
+    position:fixed;right:30px;bottom:26px;z-index:20;
+    display:flex;align-items:center;gap:9px;
+    background:var(--panel);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+    border:1px solid var(--line);border-radius:12px;
+    color:var(--ink);font:inherit;font-size:12px;letter-spacing:.05em;
+    padding:12px 16px;cursor:pointer;transition:.2s;
+  }
+  .reset:hover{border-color:rgba(242,239,232,.3);background:rgba(30,33,41,.9)}
+  .reset svg{width:14px;height:14px;opacity:.75}
+  .reset:active{transform:scale(.97)}
+
+  /* ---------- подсказка ---------- */
+  .hint{
+    position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:19;
+    font-size:11px;color:var(--ink-3);letter-spacing:.04em;white-space:nowrap;
+    transition:opacity .5s;pointer-events:none;
+  }
+  .hint.off{opacity:0}
+
+  /* ---------- виньетка кадра ---------- */
+  #vig{
+    position:fixed;inset:0;z-index:6;pointer-events:none;
+    background:
+      radial-gradient(120% 90% at 50% 46%, rgba(0,0,0,0) 52%, rgba(6,8,13,.42) 100%),
+      linear-gradient(to bottom, rgba(8,10,16,.28), rgba(0,0,0,0) 22%, rgba(0,0,0,0) 78%, rgba(6,8,13,.34));
+  }
+
+  /* ---------- карточка ---------- */
+  #scrim{position:fixed;inset:0;z-index:29;background:rgba(8,9,12,.55);
+    opacity:0;pointer-events:none;transition:opacity .3s}
+  #scrim.on{opacity:1;pointer-events:auto}
+
+  #card{
+    position:fixed;right:26px;top:50%;transform:translate(18px,-50%) scale(.98);
+    width:322px;z-index:30;
+    background:var(--panel);backdrop-filter:blur(26px) saturate(1.2);
+    -webkit-backdrop-filter:blur(26px) saturate(1.2);
+    border:1px solid var(--line);border-radius:var(--r);
+    padding:20px;
+    opacity:0;pointer-events:none;
+    transition:opacity .32s cubic-bezier(.2,.8,.3,1),transform .32s cubic-bezier(.2,.8,.3,1);
+    box-shadow:0 24px 70px -20px rgba(0,0,0,.85);
+  }
+  #card.on{opacity:1;pointer-events:auto;transform:translate(0,-50%) scale(1)}
+
+  .c-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+  .c-kicker{font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);margin-bottom:4px}
+  .c-num{font-size:27px;font-weight:600;letter-spacing:-.02em;line-height:1}
+  .c-close{
+    background:rgba(242,239,232,.07);border:1px solid var(--line);color:var(--ink-2);
+    width:28px;height:28px;border-radius:9px;cursor:pointer;font-size:12px;
+    display:grid;place-items:center;transition:.18s;flex:0 0 auto;
+  }
+  .c-close:hover{background:rgba(242,239,232,.14);color:var(--ink)}
+
+  .c-status{
+    display:inline-flex;align-items:center;gap:7px;margin-top:14px;
+    font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;
+    padding:6px 11px;border-radius:8px;border:1px solid transparent;
+  }
+  .c-status span{width:6px;height:6px;border-radius:50%}
+  .c-status.free{color:var(--free);background:rgba(240,168,99,.11);border-color:rgba(240,168,99,.26)}
+  .c-status.free span{background:var(--free);box-shadow:0 0 8px var(--free)}
+  .c-status.reserved{color:var(--res);background:rgba(143,166,196,.11);border-color:rgba(143,166,196,.26)}
+  .c-status.reserved span{background:var(--res)}
+  .c-status.sold{color:#9A9AA4;background:rgba(155,155,165,.1);border-color:rgba(155,155,165,.22)}
+  .c-status.sold span{background:#9A9AA4}
+
+  .c-price{margin-top:15px;font-size:25px;font-weight:600;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+
+  .c-kpi{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px;margin-top:18px;
+    background:var(--line);border-radius:11px;overflow:hidden}
+  .c-kpi>div{background:rgba(24,26,33,.92);padding:11px 9px;display:flex;flex-direction:column;gap:4px}
+  .c-kpi b{font-size:14.5px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+  .c-kpi i{font-size:9px;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-3);font-style:normal}
+
+  .c-list{margin-top:15px;display:flex;flex-direction:column}
+  .c-list>div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;
+    border-top:1px solid rgba(242,239,232,.07);font-size:12px}
+  .c-list>div:first-child{border-top:none}
+  .c-list em{color:var(--ink-3);font-style:normal}
+  .c-list span{color:var(--ink);text-align:right}
+
+  .c-phone{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    margin-top:17px;padding:13px 15px;border-radius:11px;text-decoration:none;
+    background:var(--ink);color:#14161C;font-size:13px;font-weight:600;
+    letter-spacing:.01em;transition:.2s;
+  }
+  .c-phone:hover{background:#fff}
+  .c-phone i{font-style:normal;font-size:10px;letter-spacing:.1em;text-transform:uppercase;opacity:.55}
+
+  /* ---------- мобильная версия ---------- */
+  @media (max-width:900px){
+    .top{padding:16px 16px;gap:10px}
+    .brand h1{font-size:16px;letter-spacing:.13em}
+    .brand .sub{font-size:9.5px}
+    .counter{padding:8px 3px;border-radius:12px}
+    .counter .cell{padding:0 10px}
+    .counter .cell b{font-size:13px}
+    .counter .cell span{font-size:8px;letter-spacing:.06em}
+    .legend{left:16px;bottom:64px;gap:10px;font-size:9.5px;flex-wrap:wrap;max-width:66vw}
+    .reset{right:16px;bottom:16px;padding:11px 13px;font-size:11px;border-radius:11px}
+    .reset .lbl{display:none}
+    .hint{display:none}
+
+    #card{
+      right:0;left:0;bottom:0;top:auto;width:100%;
+      transform:translateY(20px);border-radius:20px 20px 0 0;
+      padding:18px 18px calc(18px + env(safe-area-inset-bottom));
+      max-height:74vh;overflow-y:auto;
+    }
+    #card.on{transform:translateY(0)}
+    .c-price{font-size:22px}
+    .c-num{font-size:23px}
+  }
+</style>
+</head>
+<body>
+
+<canvas id="stage"></canvas>
+<div id="vig"></div>
+
+<header class="top">
+  <div class="brand">
+    <h1>Нарядная</h1>
+    <div class="sub"><i></i>коттеджный посёлок · 10 домов</div>
+  </div>
+  <div class="counter">
+    <div class="cell free"><b id="cnt-free">4</b><span>свободно</span></div>
+    <div class="cell"><b id="cnt-res">1</b><span>бронь</span></div>
+    <div class="cell"><b id="cnt-total">10</b><span>всего</span></div>
+  </div>
+</header>
+
+<div class="legend">
+  <div class="it"><span class="dot free"></span>свободен</div>
+  <div class="it"><span class="dot res"></span>забронирован</div>
+  <div class="it"><span class="dot sold"></span>продан</div>
+</div>
+
+<button class="reset" id="btn-reset">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+    <path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>
+  </svg>
+  <span class="lbl">весь посёлок</span>
+</button>
+
+<div class="hint" id="hint">перетащите — обзор · колесо — масштаб · клик по дому — карточка</div>
+
+<div id="scrim"></div>
+<aside id="card"></aside>
+
+<script src="bundle.js"></script>
+</body>
+</html>
